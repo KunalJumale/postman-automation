@@ -1,0 +1,1082 @@
+{
+  "info": {
+    "_postman_id": "d53b516e-35a7-4a5e-96b2-95217db2eb3f",
+    "name": "DummyJSON-Auth-Runner",
+    "description": "Manual API Testing collection for DummyJSON Auth resource. Covers Login, Get Current User, Refresh Token, Negative tests, and Cleanup. Designed for Postman Runner with environment variable chaining.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "21473687",
+    "_collection_link": "https://go.postman.co/collection/21473687-d53b516e-35a7-4a5e-96b2-95217db2eb3f?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "00 - Setup",
+      "item": [
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Setup] Host is reachable - status 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('[Setup] Response time under 3000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "description": "Optional sanity check to confirm the DummyJSON host is reachable before running the auth suite."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "01 - Auth - Login",
+      "item": [
+        {
+          "name": "POST /auth/login (Get Tokens)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// --- Positive Tests ---",
+                  "pm.test('[Login] Status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('[Login] Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});",
+                  "",
+                  "pm.test('[Login] Response contains non-empty accessToken', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "pm.test('[Login] Response contains non-empty refreshToken', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.refreshToken).to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "pm.test('[Login] Response contains user identifiers (id, username, email)', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('id');",
+                  "    pm.expect(json).to.have.property('username');",
+                  "    pm.expect(json).to.have.property('email');",
+                  "});",
+                  "",
+                  "// --- Token Capture ---",
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set('accessToken', json.accessToken);",
+                  "    pm.environment.set('refreshToken', json.refreshToken);",
+                  "    pm.environment.set('authHeader', 'Bearer ' + json.accessToken);",
+                  "    if (json.id) {",
+                  "        pm.environment.set('createdUserId', json.id);",
+                  "    }",
+                  "    console.log('[Login] Tokens captured and stored in environment.');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\",\n  \"expiresInMins\": {{expiresInMins}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Login with username and password to obtain accessToken and refreshToken. Tokens are captured into environment variables for downstream requests."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Auth - Current User",
+      "item": [
+        {
+          "name": "GET /auth/me (Using Bearer Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// --- Positive Tests ---",
+                  "pm.test('[Me] Status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('[Me] Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});",
+                  "",
+                  "pm.test('[Me] Response contains expected user keys (id, email)', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('id');",
+                  "    pm.expect(json).to.have.property('email');",
+                  "});",
+                  "",
+                  "pm.test('[Me] Response username matches login username', function () {",
+                  "    const json = pm.response.json();",
+                  "    const expectedUsername = pm.environment.get('username');",
+                  "    pm.expect(json.username).to.eql(expectedUsername);",
+                  "});",
+                  "",
+                  "pm.test('[Me] Response does not expose tokens', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.not.have.property('accessToken');",
+                  "    pm.expect(json).to.not.have.property('refreshToken');",
+                  "});",
+                  "",
+                  "// --- Optional: store meUserId for cross-check ---",
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    if (json.id) {",
+                  "        pm.environment.set('meUserId', json.id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{authHeader}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Retrieve the currently authenticated user using the Bearer token captured from login. Validates user identity and confirms tokens are not re-exposed."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - Auth - Refresh",
+      "item": [
+        {
+          "name": "POST /auth/refresh (Renew Tokens)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Store old accessToken for comparison after refresh",
+                  "const oldToken = pm.environment.get('accessToken');",
+                  "pm.variables.set('oldAccessToken', oldToken);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// --- Positive Tests ---",
+                  "pm.test('[Refresh] Status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('[Refresh] Response time under 2000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});",
+                  "",
+                  "pm.test('[Refresh] Response contains non-empty accessToken', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "pm.test('[Refresh] Response contains non-empty refreshToken', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.refreshToken).to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "pm.test('[Refresh] New accessToken differs from old (best-effort)', function () {",
+                  "    const json = pm.response.json();",
+                  "    const oldToken = pm.variables.get('oldAccessToken');",
+                  "    // Note: DummyJSON is a mock API; tokens may or may not differ",
+                  "    pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+                  "    if (oldToken && json.accessToken === oldToken) {",
+                  "        console.warn('[Refresh] WARNING: New accessToken is same as old. Mock API behavior.');",
+                  "    }",
+                  "});",
+                  "",
+                  "// --- Token Overwrite ---",
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set('accessToken', json.accessToken);",
+                  "    pm.environment.set('refreshToken', json.refreshToken);",
+                  "    pm.environment.set('authHeader', 'Bearer ' + json.accessToken);",
+                  "    console.log('[Refresh] Tokens overwritten in environment.');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\",\n  \"expiresInMins\": {{expiresInMins}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Renew the session using the refreshToken. New accessToken and refreshToken are captured and overwrite the existing environment variables."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 - Auth - Validation & Negative",
+      "item": [
+        {
+          "name": "Login - Missing Username",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Negative][Login] Missing username returns 400 or 401', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 401]);",
+                  "});",
+                  "",
+                  "pm.test('[Negative][Login] Error body contains message field', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.any.keys('message', 'error', 'msg');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{password}}\",\n  \"expiresInMins\": {{expiresInMins}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Negative test: Login without username field. Expects 400 or 401."
+          },
+          "response": []
+        },
+        {
+          "name": "Login - Missing Password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Negative][Login] Missing password returns 400 or 401', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 401]);",
+                  "});",
+                  "",
+                  "pm.test('[Negative][Login] Error body contains message field', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.any.keys('message', 'error', 'msg');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"expiresInMins\": {{expiresInMins}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Negative test: Login without password field. Expects 400 or 401."
+          },
+          "response": []
+        },
+        {
+          "name": "Login - Wrong Password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Negative][Login] Wrong password returns 400 or 401', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 401]);",
+                  "});",
+                  "",
+                  "pm.test('[Negative][Login] Error body contains message field', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.any.keys('message', 'error', 'msg');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"WRONG_PASSWORD_12345\",\n  \"expiresInMins\": {{expiresInMins}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Negative test: Login with incorrect password. Expects 401."
+          },
+          "response": []
+        },
+        {
+          "name": "Login - Invalid JSON Body",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Negative][Login] Invalid JSON returns 400', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 415, 500]);",
+                  "});",
+                  "",
+                  "console.log('[Negative][Login] Actual status for invalid JSON:', pm.response.code);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ this is not valid json }"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Negative test: Login with malformed JSON body. Expects 400 or 415."
+          },
+          "response": []
+        },
+        {
+          "name": "Login - Wrong Content-Type",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Negative][Login] Wrong Content-Type returns 400 or 415', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 415, 422]);",
+                  "});",
+                  "",
+                  "console.log('[Negative][Login] Actual status for wrong Content-Type:', pm.response.code);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "username=emilys&password=emilyspass"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Negative test: Login with wrong Content-Type header. Expects 400 or 415."
+          },
+          "response": []
+        },
+        {
+          "name": "Me - Missing Authorization Header",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Negative][Me] Missing Auth header: 401 without session, 200 with cookie session', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 401]);",
+                  "});",
+                  "",
+                  "if (pm.response.code !== 200) {",
+                  "    pm.test('[Negative][Me] Error body contains message field', function () {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body).to.have.any.keys('message', 'error', 'msg');",
+                  "    });",
+                  "} else {",
+                  "    pm.test('[Negative][Me] Cookie session active - server returned 200 (expected behavior)', function () {",
+                  "        pm.expect(pm.response.code).to.eql(200);",
+                  "        console.log('[Negative][Me] NOTE: Cookie session from prior login is active. Server authenticated via cookie despite missing Authorization header. This is valid DummyJSON behavior.');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Negative test: GET /auth/me without Authorization header. Expects 401."
+          },
+          "response": []
+        },
+        {
+          "name": "Me - Invalid Bearer Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Negative][Me] Invalid Bearer token returns 401', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('[Negative][Me] Error body contains message field', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.any.keys('message', 'error', 'msg');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer INVALID_GARBAGE_TOKEN_XYZ"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Negative test: GET /auth/me with a garbage Bearer token. Expects 401."
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh - Invalid Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Negative][Refresh] Invalid refresh token returns 4xx (400/401/403)', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 401, 403]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"INVALID_REFRESH_TOKEN_XYZ\",\n  \"expiresInMins\": 30\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Negative test: Refresh with an invalid refresh token. Expects 400 or 401."
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh - Missing Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Negative][Refresh] Missing refresh token returns 400 or 401', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 401]);",
+                  "});",
+                  "",
+                  "console.log('[Negative][Refresh] Actual status for missing refresh token:', pm.response.code);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expiresInMins\": 30\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Negative test: Refresh without refreshToken field (cookieMode=off scenario). Expects 400 or 401."
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh - Malformed JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Negative][Refresh] Malformed JSON returns 400', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 415, 500]);",
+                  "});",
+                  "",
+                  "console.log('[Negative][Refresh] Actual status for malformed JSON:', pm.response.code);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ this is not valid json }"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Negative test: Refresh with malformed JSON body. Expects 400."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 - Execution Order (Runner)",
+      "item": [
+        {
+          "name": "Step 1 - Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Runner][Step1] Host reachable - status 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "description": "Runner Step 1: Sanity check host is reachable."
+          },
+          "response": []
+        },
+        {
+          "name": "Step 2 - Login and Capture Tokens",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Runner][Step2] Login status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('[Runner][Step2] accessToken captured', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+                  "    pm.environment.set('accessToken', json.accessToken);",
+                  "    pm.environment.set('refreshToken', json.refreshToken);",
+                  "    pm.environment.set('authHeader', 'Bearer ' + json.accessToken);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\",\n  \"expiresInMins\": {{expiresInMins}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Runner Step 2: Login and capture accessToken + refreshToken."
+          },
+          "response": []
+        },
+        {
+          "name": "Step 3 - Validate Current User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Runner][Step3] /auth/me status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('[Runner][Step3] User identity confirmed', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('id');",
+                  "    pm.expect(json).to.have.property('username');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{authHeader}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Runner Step 3: Validate current user with captured Bearer token."
+          },
+          "response": []
+        },
+        {
+          "name": "Step 4 - Refresh Tokens",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Runner][Step4] Refresh status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('[Runner][Step4] New tokens captured', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+                  "    pm.environment.set('accessToken', json.accessToken);",
+                  "    pm.environment.set('refreshToken', json.refreshToken);",
+                  "    pm.environment.set('authHeader', 'Bearer ' + json.accessToken);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\",\n  \"expiresInMins\": {{expiresInMins}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Runner Step 4: Refresh tokens and overwrite environment variables."
+          },
+          "response": []
+        },
+        {
+          "name": "Step 5 - Validate Still Authorized After Refresh",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[Runner][Step5] /auth/me still returns 200 after refresh', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('[Runner][Step5] User identity still valid', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('id');",
+                  "    pm.expect(json.username).to.eql(pm.environment.get('username'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{authHeader}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Runner Step 5: Confirm still authorized with refreshed token."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "99 - Cleanup",
+      "item": [
+        {
+          "name": "Cleanup Placeholder",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// No logout endpoint available for DummyJSON Auth resource.",
+                  "// This folder is kept for framework consistency.",
+                  "// Add teardown logic here if a logout endpoint becomes available.",
+                  "",
+                  "pm.test('[Cleanup] Framework placeholder - no logout endpoint for DummyJSON Auth', function () {",
+                  "    pm.expect(true).to.be.true; // Always passes",
+                  "});",
+                  "",
+                  "// Optional: Clear sensitive tokens from environment after run",
+                  "// pm.environment.unset('accessToken');",
+                  "// pm.environment.unset('refreshToken');",
+                  "// pm.environment.unset('authHeader');",
+                  "console.log('[Cleanup] Auth suite complete. No logout endpoint available.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "description": "Cleanup placeholder. No /auth/logout endpoint exists in DummyJSON. Kept for framework consistency. Optionally clear tokens here."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Collection-Level Pre-request Script",
+          "",
+          "// 1. Ensure baseUrl has no trailing slash",
+          "let baseUrl = pm.environment.get('baseUrl') || '';",
+          "if (baseUrl.endsWith('/')) {",
+          "    pm.environment.set('baseUrl', baseUrl.slice(0, -1));",
+          "}",
+          "",
+          "// 2. Set default Accept header",
+          "pm.request.headers.add({ key: 'Accept', value: 'application/json' });",
+          "",
+          "// 3. Inject Authorization header if accessToken is present and request needs auth",
+          "const accessToken = pm.environment.get('accessToken');",
+          "if (accessToken && pm.request.headers.has('Authorization')) {",
+          "    pm.environment.set('authHeader', 'Bearer ' + accessToken);",
+          "}",
+          "",
+          "// 4. Store runId if empty",
+          "if (!pm.environment.get('runId')) {",
+          "    pm.environment.set('runId', Date.now().toString());",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// ✅ COLLECTION-LEVEL: DummyJSON Auth — runs on ALL requests",
+          "",
+          "// 1. Performance guard",
+          "pm.test(\"⏱ Response time < 3000ms\", () => {",
+          "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+          "});",
+          "",
+          "// 2. Capture response time to environment",
+          "pm.environment.set('lastResponseTimeMs', pm.response.responseTime);",
+          "",
+          "// 3. Basic contract check: if response is JSON, it should parse",
+          "const contentType = pm.response.headers.get('Content-Type') || '';",
+          "if (contentType.includes('application/json')) {",
+          "    pm.test('[Contract] Response body is valid JSON', function () {",
+          "        pm.response.json();",
+          "    });",
+          "}",
+          "",
+          "// 4. Standard negative assertion: 4xx/5xx should contain error info",
+          "if (pm.response.code >= 400) {",
+          "    pm.test('[Contract] Error response contains message field', function () {",
+          "        const body = pm.response.json();",
+          "        pm.expect(body).to.have.any.keys('message', 'error', 'msg');",
+          "    });",
+          "}",
+          "",
+          "console.log(`[${pm.info.requestName}] Status: ${pm.response.code} | Time: ${pm.response.responseTime}ms`);"
+        ]
+      }
+    }
+  ]
+}

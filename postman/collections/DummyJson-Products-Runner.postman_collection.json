@@ -1,0 +1,615 @@
+{
+  "info": {
+    "_postman_id": "8eafaece-779e-485d-a1b9-fb9084a22485",
+    "name": "DummyJson-Products-Runner",
+    "description": "Manual API Testing setup for /products endpoint. Created from Jira ticket. DummyJSON is a MOCK API - data does not persist. Test scripts included for Postman Runner visibility.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "21473687",
+    "_collection_link": "https://go.postman.co/collection/21473687-8eafaece-779e-485d-a1b9-fb9084a22485?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Products Endpoint",
+      "item": [
+        {
+          "name": "GET All Products",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automated assertions for Runner visibility",
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Products array exists\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.products).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test(\"Products array is not empty\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.products.length).to.be.above(0);",
+                  "});",
+                  "",
+                  "// Capture first product ID for subsequent tests",
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.products && jsonData.products.length > 0) {",
+                  "    pm.environment.set(\"productId\", jsonData.products[0].id);",
+                  "    console.log(\"✅ Captured productId:\", jsonData.products[0].id);",
+                  "}",
+                  "",
+                  "// MANUAL VERIFICATION POINTS:",
+                  "console.log(\"📋 MANUAL CHECKS:\");",
+                  "console.log(\"1. Verify product structure (id, title, price, description, etc.)\");",
+                  "console.log(\"2. Check pagination metadata (total, skip, limit)\");",
+                  "console.log(\"3. Validate data types for all fields\");",
+                  "console.log(\"4. Confirm reasonable product count\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/products",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "products"
+              ]
+            },
+            "description": "MANUAL TEST: Verify list of all products is returned. Check response structure, product count, and data completeness."
+          },
+          "response": []
+        },
+        {
+          "name": "GET Single Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Product ID matches request\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.id).to.eql(parseInt(pm.environment.get(\"productId\")));",
+                  "});",
+                  "",
+                  "pm.test(\"Product has required fields\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('title');",
+                  "    pm.expect(jsonData).to.have.property('price');",
+                  "    pm.expect(jsonData).to.have.property('description');",
+                  "});",
+                  "",
+                  "console.log(\"📋 MANUAL CHECKS:\");",
+                  "console.log(\"1. Verify all product details are complete\");",
+                  "console.log(\"2. Check image URLs are valid\");",
+                  "console.log(\"3. Validate price format and currency\");",
+                  "console.log(\"4. Confirm category and brand information\");",
+                  "console.log(\"\");",
+                  "console.log(\"❌ NEGATIVE TEST: Try invalid ID (e.g., 99999)\");",
+                  "console.log(\"Expected: 404 Not Found\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/products/{{productId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "description": "MANUAL TEST: Verify single product details. Uses productId from environment variable."
+          },
+          "response": []
+        },
+        {
+          "name": "POST Create Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200 or 201\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains product ID\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('id');",
+                  "});",
+                  "",
+                  "pm.test(\"Created product has title\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.title).to.include(\"Test Product\");",
+                  "});",
+                  "",
+                  "// ⚠️ MOCK API: Don't overwrite productId with fake POST response",
+                  "console.log(\"⚠️ MOCK API BEHAVIOR:\");",
+                  "console.log(\"DummyJSON returns mock ID (e.g., 101) but product doesn't persist\");",
+                  "console.log(\"Keeping original productId for UPDATE/DELETE tests\");",
+                  "console.log(\"Mock response ID:\", pm.response.json().id);",
+                  "",
+                  "console.log(\"📋 MANUAL CHECKS:\");",
+                  "console.log(\"1. Verify response contains all submitted fields\");",
+                  "console.log(\"2. Check if ID is returned (mock ID ~101)\");",
+                  "console.log(\"3. Validate response structure matches GET response\");",
+                  "console.log(\"\");",
+                  "console.log(\"❌ NEGATIVE TESTS:\");",
+                  "console.log(\"- Try without required fields (title, price)\");",
+                  "console.log(\"- Try with invalid data types\");",
+                  "console.log(\"- Try with empty body\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Test Product - Manual Testing\", \"price\": 99.99, \"description\": \"This is a test product created during manual API testing\", \"category\": \"test-category\", \"brand\": \"Test Brand\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/products/add",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "products",
+                "add"
+              ]
+            },
+            "description": "MANUAL TEST: Create new product. NOTE: DummyJSON is MOCK - product won't actually persist. Response returns mock ID."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT Update Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Updated product has new title\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.title).to.include(\"Updated Product\");",
+                  "});",
+                  "",
+                  "pm.test(\"Product ID remains unchanged\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.id).to.eql(parseInt(pm.environment.get(\"productId\")));",
+                  "});",
+                  "",
+                  "console.log(\"⚠️ MOCK API: Update returns success but doesn't persist\");",
+                  "console.log(\"Verify by re-running GET Single Product - data will be unchanged\");",
+                  "",
+                  "console.log(\"📋 MANUAL CHECKS:\");",
+                  "console.log(\"1. Verify response shows updated fields\");",
+                  "console.log(\"2. Check unchanged fields remain intact\");",
+                  "console.log(\"3. Validate response structure\");",
+                  "console.log(\"\");",
+                  "console.log(\"❌ NEGATIVE TESTS:\");",
+                  "console.log(\"- Try updating non-existent product (ID: 99999)\");",
+                  "console.log(\"- Try with invalid field values\");",
+                  "console.log(\"- Try with wrong HTTP method (PATCH vs PUT)\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Updated Product - Manual Testing\", \"price\": 149.99, \"description\": \"This product was updated during manual API testing\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/products/{{productId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "description": "MANUAL TEST: Update existing product. Uses real productId from GET request. MOCK API - changes won't persist."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE Product",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/products/{{productId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "description": "MANUAL TEST: Delete product. Uses real productId. MOCK API - deletion won't persist."
+          },
+          "response": []
+        }
+      ],
+      "description": "Contains all CRUD operations with manual test documentation."
+    },
+    {
+      "name": "Execution Order (Runner-Ready)",
+      "item": [
+        {
+          "name": "GET All Products (Capture ID)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Automated assertions for Runner visibility",
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Products array exists\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.products).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test(\"Products array is not empty\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.products.length).to.be.above(0);",
+                  "});",
+                  "",
+                  "// Capture first product ID for subsequent tests",
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.products && jsonData.products.length > 0) {",
+                  "    pm.environment.set(\"productId\", jsonData.products[0].id);",
+                  "    console.log(\"✅ Captured productId:\", jsonData.products[0].id);",
+                  "}",
+                  "",
+                  "// MANUAL VERIFICATION POINTS:",
+                  "console.log(\"📋 MANUAL CHECKS:\");",
+                  "console.log(\"1. Verify product structure (id, title, price, description, etc.)\");",
+                  "console.log(\"2. Check pagination metadata (total, skip, limit)\");",
+                  "console.log(\"3. Validate data types for all fields\");",
+                  "console.log(\"4. Confirm reasonable product count\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/products",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "products"
+              ]
+            },
+            "description": "MANUAL TEST: Verify list of all products is returned. Check response structure, product count, and data completeness."
+          },
+          "response": []
+        },
+        {
+          "name": "GET Single Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Product ID matches request\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.id).to.eql(parseInt(pm.environment.get(\"productId\")));",
+                  "});",
+                  "",
+                  "pm.test(\"Product has required fields\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('title');",
+                  "    pm.expect(jsonData).to.have.property('price');",
+                  "    pm.expect(jsonData).to.have.property('description');",
+                  "});",
+                  "",
+                  "console.log(\"📋 MANUAL CHECKS:\");",
+                  "console.log(\"1. Verify all product details are complete\");",
+                  "console.log(\"2. Check image URLs are valid\");",
+                  "console.log(\"3. Validate price format and currency\");",
+                  "console.log(\"4. Confirm category and brand information\");",
+                  "console.log(\"\");",
+                  "console.log(\"❌ NEGATIVE TEST: Try invalid ID (e.g., 99999)\");",
+                  "console.log(\"Expected: 404 Not Found\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/products/{{productId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "description": "MANUAL TEST: Verify single product details. Uses productId from environment variable."
+          },
+          "response": []
+        },
+        {
+          "name": "POST Create Product (Capture Mock ID)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200 or 201\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains product ID\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('id');",
+                  "});",
+                  "",
+                  "pm.test(\"Created product has title\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.title).to.include(\"Test Product\");",
+                  "});",
+                  "",
+                  "// ⚠️ MOCK API: Don't overwrite productId with fake POST response",
+                  "console.log(\"⚠️ MOCK API BEHAVIOR:\");",
+                  "console.log(\"DummyJSON returns mock ID (e.g., 101) but product doesn't persist\");",
+                  "console.log(\"Keeping original productId for UPDATE/DELETE tests\");",
+                  "console.log(\"Mock response ID:\", pm.response.json().id);",
+                  "",
+                  "console.log(\"📋 MANUAL CHECKS:\");",
+                  "console.log(\"1. Verify response contains all submitted fields\");",
+                  "console.log(\"2. Check if ID is returned (mock ID ~101)\");",
+                  "console.log(\"3. Validate response structure matches GET response\");",
+                  "console.log(\"\");",
+                  "console.log(\"❌ NEGATIVE TESTS:\");",
+                  "console.log(\"- Try without required fields (title, price)\");",
+                  "console.log(\"- Try with invalid data types\");",
+                  "console.log(\"- Try with empty body\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Test Product - Manual Testing\", \"price\": 99.99, \"description\": \"This is a test product created during manual API testing\", \"category\": \"test-category\", \"brand\": \"Test Brand\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/products/add",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "products",
+                "add"
+              ]
+            },
+            "description": "MANUAL TEST: Create new product. NOTE: DummyJSON is MOCK - product won't actually persist. Response returns mock ID."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT Update Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Updated product has new title\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.title).to.include(\"Updated Product\");",
+                  "});",
+                  "",
+                  "pm.test(\"Product ID remains unchanged\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.id).to.eql(parseInt(pm.environment.get(\"productId\")));",
+                  "});",
+                  "",
+                  "console.log(\"⚠️ MOCK API: Update returns success but doesn't persist\");",
+                  "console.log(\"Verify by re-running GET Single Product - data will be unchanged\");",
+                  "",
+                  "console.log(\"📋 MANUAL CHECKS:\");",
+                  "console.log(\"1. Verify response shows updated fields\");",
+                  "console.log(\"2. Check unchanged fields remain intact\");",
+                  "console.log(\"3. Validate response structure\");",
+                  "console.log(\"\");",
+                  "console.log(\"❌ NEGATIVE TESTS:\");",
+                  "console.log(\"- Try updating non-existent product (ID: 99999)\");",
+                  "console.log(\"- Try with invalid field values\");",
+                  "console.log(\"- Try with wrong HTTP method (PATCH vs PUT)\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Updated Product - Manual Testing\", \"price\": 149.99, \"description\": \"This product was updated during manual API testing\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/products/{{productId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "description": "MANUAL TEST: Update existing product. Uses real productId from GET request. MOCK API - changes won't persist."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE Product",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/products/{{productId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "description": "MANUAL TEST: Delete product. Uses real productId. MOCK API - deletion won't persist."
+          },
+          "response": []
+        }
+      ],
+      "description": "Run this folder in Postman Runner for sequential test execution with pass/fail visibility."
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// ✅ COLLECTION-LEVEL: DummyJSON Products — runs on ALL requests",
+          "pm.test(\"⏱ Response time < 3000ms\", () => {",
+          "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+          "});",
+          "",
+          "pm.test(\"✅ Response is not empty\", () => {",
+          "    pm.expect(pm.response.text()).to.not.be.empty;",
+          "});",
+          "",
+          "// Note: DummyJSON is a MOCK API — data does not persist between requests",
+          "console.log(`[${pm.info.requestName}] Status: ${pm.response.code} | Time: ${pm.response.responseTime}ms`);"
+        ]
+      }
+    }
+  ]
+}
