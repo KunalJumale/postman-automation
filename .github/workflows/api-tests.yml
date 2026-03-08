@@ -1,0 +1,85 @@
+name: Postman API Tests
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+    branches:
+      - '**'
+
+jobs:
+  postman-api-tests:
+    name: Run Postman API Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      # ── 1. Checkout repository ────────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── 2. Set up Node.js (required for Postman CLI) ──────────────────────
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      # ── 3. Install Postman CLI ────────────────────────────────────────────
+      - name: Install Postman CLI
+        run: npm install -g @postman/cli
+
+      # ── 4. Authenticate with Postman ──────────────────────────────────────
+      - name: Login to Postman CLI
+        run: postman login --with-api-key ${{ secrets.POSTMAN_API_KEY }}
+
+      # ── 5. Ensure reports directory exists ───────────────────────────────
+      - name: Create reports directory
+        run: mkdir -p reports
+
+      # ── 6. Run all collections ────────────────────────────────────────────
+      #    Each collection is run against its matching environment file.
+      #    --reporter-json-export writes a machine-readable result file.
+      #    The step continues even if one collection fails (continue-on-error)
+      #    so ALL collections run; the final step decides overall pass/fail.
+
+      - name: Run DummyJSON Products collection
+        id: products
+        continue-on-error: true
+        run: |
+          postman collection run postman/collections/DummyJson-Products-Runner.json \
+            --environment postman/envs/QA-Production-Environment.json \
+            --reporters cli,json \
+            --reporter-json-export reports/DummyJson-Products-Runner-results.json \
+            2>&1 | tee reports/DummyJson-Products-Runner.log
+
+      - name: Run DummyJSON Auth collection
+        id: auth
+        continue-on-error: true
+        run: |
+          postman collection run postman/collections/DummyJSON-Auth-Runner.json \
+            --environment postman/envs/QA-Production-Environment.json \
+            --reporters cli,json \
+            --reporter-json-export reports/DummyJSON-Auth-Runner-results.json \
+            2>&1 | tee reports/DummyJSON-Auth-Runner.log
+
+      # ── 7. Upload all reports as a workflow artifact ──────────────────────
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postman-test-reports
+          path: reports/
+          retention-days: 30
+
+      # ── 8. Fail the pipeline if any collection had failures ───────────────
+      - name: Check overall test result
+        if: always()
+        run: |
+          echo "Products step outcome : ${{ steps.products.outcome }}"
+          echo "Auth step outcome     : ${{ steps.auth.outcome }}"
+          if [ "${{ steps.products.outcome }}" != "success" ] || \
+             [ "${{ steps.auth.outcome }}" != "success" ]; then
+            echo "One or more Postman collections FAILED."
+            exit 1
+          fi
+          echo "All Postman collections passed."

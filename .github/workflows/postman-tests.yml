@@ -1,0 +1,72 @@
+name: Postman API Tests
+
+# -------------------------------------------------------
+# Trigger: Run this workflow on every push or pull request
+# targeting the main branch
+# -------------------------------------------------------
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  run-postman-tests:
+    name: Run Postman Collection
+    runs-on: ubuntu-latest
+
+    steps:
+      # -------------------------------------------------------
+      # Step 1: Check out the repository code
+      # -------------------------------------------------------
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # -------------------------------------------------------
+      # Step 2: Set up Node.js (required for Postman CLI via npm)
+      # -------------------------------------------------------
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      # -------------------------------------------------------
+      # Step 3: Install Postman CLI
+      # -------------------------------------------------------
+      - name: Install Postman CLI
+        run: npm install -g @postman/cli
+
+      # -------------------------------------------------------
+      # Step 4: Authenticate with Postman using the API key
+      # stored as a GitHub Secret (POSTMAN_API_KEY)
+      # Never hardcode your API key here — always use secrets!
+      # -------------------------------------------------------
+      - name: Login to Postman CLI
+        run: postman login --with-api-key ${{ secrets.POSTMAN_API_KEY }}
+
+      # -------------------------------------------------------
+      # Step 5: Run the Postman collection
+      #
+      # Replace the placeholders below with your actual filenames:
+      #   YOUR_COLLECTION.json   → e.g., DummyJSON-Products.postman_collection.json
+      #   YOUR_ENVIRONMENT.json  → e.g., QA-Production.postman_environment.json
+      # -------------------------------------------------------
+      - name: Run Postman Collection
+        run: |
+          postman collection run postman/collections/YOUR_COLLECTION.json \
+            -e postman/envs/YOUR_ENVIRONMENT.json \
+            --reporters cli,json \
+            --reporter-json-export reports/results.json
+
+      # -------------------------------------------------------
+      # Step 6: Upload the test report as a GitHub Actions artifact
+      # so you can download and review it after the run
+      # -------------------------------------------------------
+      - name: Upload Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postman-test-report
+          path: reports/results.json
